@@ -1,0 +1,62 @@
+# FFFO — Fantasy Football Draft Kit
+
+A static, no-backend draft board. Users upload their own rankings (CSV or Excel), then
+work the board live during their draft — tag Target/Avoid, bump players up or down by
+overall or position rank, and mark players Drafted to pull them from the pool. State is
+saved to the browser's `localStorage`, so a refresh mid-draft doesn't lose progress.
+
+No build step, no dependencies to install — just static HTML/CSS/JS plus two CDN-loaded
+libraries (PapaParse for CSV, SheetJS for Excel).
+
+## Files
+
+- `index.html` — page structure (upload screen + board screen)
+- `styles.css` — all styling
+- `app.js` — parsing, ranking logic, filters, persistence
+
+## Run it locally
+
+Just open `index.html` in a browser, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+# then visit http://localhost:8000
+```
+
+## Deploy to GitHub Pages
+
+1. Create a new repo (or use an existing one) on GitHub.
+2. Copy `index.html`, `styles.css`, and `app.js` into the repo root (or into a `/docs`
+   folder if you'd rather keep them out of the root — just adjust the Pages settings to
+   match).
+3. Commit and push:
+   ```bash
+   git add index.html styles.css app.js
+   git commit -m "Add FFFO draft kit"
+   git push
+   ```
+4. On GitHub: go to the repo's **Settings → Pages**.
+5. Under **Build and deployment**, set **Source** to "Deploy from a branch."
+6. Set **Branch** to `main` (or whichever branch you pushed to) and the folder to `/root`
+   (or `/docs` if that's where you put the files).
+7. Save. GitHub will give you a URL like `https://yourusername.github.io/your-repo/` —
+   it usually takes a minute or two to go live.
+
+That's it — no Actions workflow or build step required since there's nothing to compile.
+
+## Ranking logic (for reference)
+
+- **Overall Rank ▲/▼** swaps the player with their immediate neighbor in the full list.
+- **Position Rank ▲/▼** leapfrogs the player past the next/previous player of the *same
+  position*, landing immediately after/before them — everyone in between shifts to fill
+  the gap.
+- **Target / Avoid** are mutually exclusive; clicking the active one again clears it.
+- **Drafted** dims the row and removes it from the "available" view (toggle "Show
+  drafted" to bring it back into view, or click "Undo").
+
+## Extending it later
+
+- Want cross-device sync again? Swap the `localStorage` calls in `app.js` for calls to
+  Supabase (or any backend) — the rest of the app doesn't need to change.
+- Want more columns (ADP, Tier, notes)? Add them to `COLUMN_MAP` in `app.js` and to the
+  template generator in `downloadTemplate()`.
