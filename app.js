@@ -7,7 +7,8 @@
   /** @type {Array<Object>} the single source of truth — current overall order */
   let players = [];
 
-  let filters = { search: '', pos: 'ALL', showDrafted: false };
+  let filters = { search: '', selectedPositions: new Set(), showDrafted: false };
+  const FLEX_POSITIONS = ['RB', 'WR', 'TE'];
 
   // ---------- DOM refs ----------
   const el = {
@@ -250,6 +251,10 @@
     parsed.sort((a, b) => a.overallRankUploaded - b.overallRankUploaded);
 
     players = parsed;
+    filters = { search: '', selectedPositions: new Set(), showDrafted: false };
+    el.searchInput.value = '';
+    el.showDraftedToggle.checked = false;
+    updatePosFilterUI();
     showBoard();
   }
 
@@ -326,7 +331,7 @@
     const withRanks = computeDisplayRanks();
     return withRanks.filter((p) => {
       if (!filters.showDrafted && p.drafted) return false;
-      if (filters.pos !== 'ALL' && p.position !== filters.pos) return false;
+      if (filters.selectedPositions.size > 0 && !filters.selectedPositions.has(p.position)) return false;
       if (filters.search) {
         const q = filters.search.toLowerCase();
         if (!p.name.toLowerCase().includes(q)) return false;
@@ -358,7 +363,6 @@
       p.drafted ? 'is-drafted' : '',
     ].filter(Boolean).join(' ');
 
-    const meta = [p.team, p.bye ? `Bye ${p.bye}` : ''].filter(Boolean).join(' · ');
     const tagBadge = p.tag
       ? `<span class="tag-badge tag-badge--${p.tag}">${p.tag === 'target' ? 'TARGET' : 'AVOID'}</span>`
       : '';
@@ -368,11 +372,12 @@
       <div class="player-main">
         <div class="player-name-row">
           <span class="player-name ${p.drafted ? 'is-drafted-text' : ''}">${escapeHtml(p.name)}</span>
-          <span class="pos-tag">${escapeHtml(p.position)}${p.positionRank}</span>
           ${tagBadge}
         </div>
-        <div class="player-meta">${escapeHtml(meta)}</div>
       </div>
+      <div class="pos-cell"><span class="pos-tag">${escapeHtml(p.position)}${p.positionRank}</span></div>
+      <div class="team-cell">${escapeHtml(p.team)}</div>
+      <div class="bye-cell">${escapeHtml(p.bye)}</div>
       <div class="player-actions">
         <div class="act-group" aria-label="Overall rank">
           <button class="act-btn" data-action="overall-up" title="Increase overall ranking">${arrowSvg('up')}</button>
@@ -421,6 +426,21 @@
   }
 
   // ---------- Board controls ----------
+  function updatePosFilterUI() {
+    el.posFilters.querySelectorAll('.pos-pill').forEach((btn) => {
+      const pos = btn.getAttribute('data-pos');
+      let active;
+      if (pos === 'ALL') {
+        active = filters.selectedPositions.size === 0;
+      } else if (pos === 'FLEX') {
+        active = FLEX_POSITIONS.every(p => filters.selectedPositions.has(p));
+      } else {
+        active = filters.selectedPositions.has(pos);
+      }
+      btn.classList.toggle('is-active', active);
+    });
+  }
+
   function bindBoardEvents() {
     el.searchInput.addEventListener('input', () => {
       filters.search = el.searchInput.value;
@@ -430,8 +450,26 @@
     el.posFilters.addEventListener('click', (e) => {
       const btn = e.target.closest('.pos-pill');
       if (!btn) return;
-      filters.pos = btn.getAttribute('data-pos');
-      el.posFilters.querySelectorAll('.pos-pill').forEach(b => b.classList.toggle('is-active', b === btn));
+      const pos = btn.getAttribute('data-pos');
+
+      if (pos === 'ALL') {
+        filters.selectedPositions.clear();
+      } else if (pos === 'FLEX') {
+        const allFlexActive = FLEX_POSITIONS.every(p => filters.selectedPositions.has(p));
+        if (allFlexActive) {
+          FLEX_POSITIONS.forEach(p => filters.selectedPositions.delete(p));
+        } else {
+          FLEX_POSITIONS.forEach(p => filters.selectedPositions.add(p));
+        }
+      } else {
+        if (filters.selectedPositions.has(pos)) {
+          filters.selectedPositions.delete(pos);
+        } else {
+          filters.selectedPositions.add(pos);
+        }
+      }
+
+      updatePosFilterUI();
       render();
     });
 

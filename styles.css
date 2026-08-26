@@ -29,6 +29,8 @@
   --font-body: 'Inter', sans-serif;
   --font-mono: 'Inter', sans-serif;
 
+  --row-grid: 48px 1fr 80px 56px 56px 282px;
+
   --radius: 8px;
 }
 
@@ -231,7 +233,7 @@ input { font-family: inherit; }
 
 /* ============ BOARD SCREEN ============ */
 .board-screen {
-  max-width: 920px;
+  max-width: 980px;
   margin: 0 auto;
   padding: 28px 24px 100px;
 }
@@ -327,7 +329,7 @@ input { font-family: inherit; }
 
 .board-list-head {
   display: grid;
-  grid-template-columns: 56px 1fr 220px auto;
+  grid-template-columns: var(--row-grid);
   gap: 12px;
   padding: 0 16px 8px;
   font-family: var(--font-mono);
@@ -336,12 +338,13 @@ input { font-family: inherit; }
   letter-spacing: 0.06em;
   color: var(--text-faint);
 }
+.col-actions { text-align: right; }
 
 .player-list { list-style: none; margin: 0; padding: 0; }
 
 .player-row {
   display: grid;
-  grid-template-columns: 56px 1fr auto;
+  grid-template-columns: var(--row-grid);
   align-items: center;
   gap: 12px;
   background: var(--surface);
@@ -369,20 +372,21 @@ input { font-family: inherit; }
 .player-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .player-name { font-weight: 600; font-size: 15px; }
 .player-name.is-drafted-text { text-decoration: line-through; color: var(--text-muted); }
+.pos-cell { display: flex; }
 .pos-tag {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: 4px;
   color: #0B0D10;
   background: var(--pos-color, var(--text-faint));
   letter-spacing: 0.03em;
+  white-space: nowrap;
 }
-.player-meta {
-  font-size: 12px;
+.team-cell, .bye-cell {
+  font-size: 13px;
   color: var(--text-muted);
-  margin-top: 2px;
   font-family: var(--font-mono);
 }
 .tag-badge {
@@ -442,7 +446,8 @@ input { font-family: inherit; }
 @media (max-width: 640px) {
   .upload-hero h1 { font-size: 40px; }
   .board-list-head { display: none; }
-  .player-row { grid-template-columns: 40px 1fr; }
+  .player-row { --row-grid: 36px 1fr 66px; }
+  .team-cell, .bye-cell { display: none; }
   .player-actions { grid-column: 1 / -1; justify-content: flex-start; margin-top: 8px; }
   .site-header { padding: 14px 16px; flex-wrap: wrap; gap: 10px; }
 }
