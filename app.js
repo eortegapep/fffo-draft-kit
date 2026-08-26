@@ -298,7 +298,7 @@
       }
       if (j === -1) return; // already bottom of position
       players.splice(idx, 1);
-      players.splice(j - 1, 0, p); // j-1 because array shifted after removal
+      players.splice(j, 0, p); // j-1 because array shifted after removal
     }
     render();
   }
