@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FFFO — Fantasy Football Draft Kit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -19,8 +19,7 @@
       <span class="brand-sub">Draft Board</span>
     </div>
     <div id="header-status" class="header-status" hidden>
-      <span id="available-count" class="stat-chip">0 AVAILABLE</span>
-      <span id="drafted-count" class="stat-chip stat-chip--muted">0 DRAFTED</span>
+      <button id="export-btn" class="btn btn--ghost">Export Board</button>
       <button id="start-over-btn" class="btn btn--ghost">Start Over</button>
     </div>
   </header>
@@ -30,7 +29,7 @@
     <div class="upload-hero">
       <p class="eyebrow">Before you go on the clock</p>
       <h1>Load your board.</h1>
-      <p class="hero-copy">Upload your own rankings and run your draft from a live, editable board — tag targets, bump players up or down, and mark them drafted as they come off the board.</p>
+      <p class="hero-copy">Upload your own rankings and run your draft from a live, editable board — tag targets, bump players up or down, and mark them drafted as they come off the board. When you're done, export your board as a spreadsheet so you can pick up right where you left off next time.</p>
     </div>
 
     <div class="upload-panel">
@@ -57,22 +56,15 @@
           <tbody>
             <tr><td>Overall Rank</td><td>1</td><td>Your starting overall order</td></tr>
             <tr><td>Player</td><td>Ja'Marr Chase</td><td>Full name</td></tr>
-            <tr><td>Position</td><td>WR</td><td>QB, RB, WR, TE, K, or DST</td></tr>
-            <tr><td>Position Rank</td><td>1</td><td>Starting rank within position</td></tr>
             <tr><td>Team</td><td>CIN</td><td>Team abbreviation</td></tr>
+            <tr><td>Position</td><td>WR or WR1</td><td>QB, RB, WR, TE, K, or TD (defense) — the rank can be attached directly (e.g. "WR1") or left as just the letters</td></tr>
+            <tr><td>Position Rank</td><td>1</td><td>Optional — calculated automatically if left out or already combined into Position</td></tr>
             <tr><td>Bye Week</td><td>10</td><td>Numeric</td></tr>
           </tbody>
         </table>
       </details>
     </div>
 
-    <div id="resume-banner" class="resume-banner" hidden>
-      <p><strong>You've got a board in progress.</strong> Pick up where you left off, or start fresh with a new upload.</p>
-      <div class="resume-actions">
-        <button id="resume-btn" class="btn btn--primary">Resume Board</button>
-        <button id="discard-resume-btn" class="btn btn--ghost">Discard It</button>
-      </div>
-    </div>
   </main>
 
   <!-- ============ BOARD SCREEN ============ -->
@@ -93,7 +85,7 @@
         <button class="pos-pill" data-pos="WR">WR</button>
         <button class="pos-pill" data-pos="TE">TE</button>
         <button class="pos-pill" data-pos="K">K</button>
-        <button class="pos-pill" data-pos="DST">DST</button>
+        <button class="pos-pill" data-pos="TD">TD</button>
       </div>
 
       <div class="drafted-toggle">

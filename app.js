@@ -1,8 +1,8 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'fffo-board-v1';
-  const VALID_POS = ['QB', 'RB', 'WR', 'TE', 'K', 'DST'];
+  const VALID_POS = ['QB', 'RB', 'WR', 'TE', 'K', 'TD'];
+  const POSITION_ALIASES = { DST: 'TD', DEF: 'TD', DEFENSE: 'TD', DEFENCE: 'TD' };
 
   /** @type {Array<Object>} the single source of truth — current overall order */
   let players = [];
@@ -14,16 +14,12 @@
     uploadScreen: document.getElementById('upload-screen'),
     boardScreen: document.getElementById('board-screen'),
     headerStatus: document.getElementById('header-status'),
-    availableCount: document.getElementById('available-count'),
-    draftedCount: document.getElementById('drafted-count'),
+    exportBtn: document.getElementById('export-btn'),
     startOverBtn: document.getElementById('start-over-btn'),
     dropzone: document.getElementById('dropzone'),
     fileInput: document.getElementById('file-input'),
     uploadError: document.getElementById('upload-error'),
     downloadTemplateBtn: document.getElementById('download-template-btn'),
-    resumeBanner: document.getElementById('resume-banner'),
-    resumeBtn: document.getElementById('resume-btn'),
-    discardResumeBtn: document.getElementById('discard-resume-btn'),
     searchInput: document.getElementById('search-input'),
     posFilters: document.getElementById('pos-filters'),
     showDraftedToggle: document.getElementById('show-drafted-toggle'),
@@ -33,49 +29,52 @@
 
   // ---------- Init ----------
   function init() {
-    const saved = loadFromStorage();
-    if (saved && saved.length) {
-      el.resumeBanner.hidden = false;
-    }
     bindUploadEvents();
     bindBoardEvents();
   }
 
-  // ---------- Storage ----------
-  function saveToStorage() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(players));
-    } catch (e) { /* storage full or unavailable — fail silently */ }
-  }
-  function loadFromStorage() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
-  }
-  function clearStorage() {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* noop */ }
-  }
-
-  // ---------- Template download ----------
-  function downloadTemplate() {
-    const rows = [
-      ['Overall Rank', 'Player', 'Position', 'Position Rank', 'Team', 'Bye Week'],
-      ['1', "Ja'Marr Chase", 'WR', '1', 'CIN', '10'],
-      ['2', 'Bijan Robinson', 'RB', '1', 'ATL', '5'],
-      ['3', 'Justin Jefferson', 'WR', '2', 'MIN', '6'],
-    ];
+  // ---------- Template & export downloads ----------
+  function downloadCsv(filename, rows) {
     const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'fffo-rankings-template.csv';
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }
+
+  function downloadTemplate() {
+    downloadCsv('fffo-rankings-template.csv', [
+      ['Overall Rank', 'Player', 'Team', 'Position', 'Position Rank', 'Bye Week'],
+      ['1', "Ja'Marr Chase", 'CIN', 'WR', '1', '10'],
+      ['2', 'Bijan Robinson', 'ATL', 'RB', '1', '5'],
+      ['3', 'Justin Jefferson', 'MIN', 'WR', '2', '6'],
+    ]);
+  }
+
+  function exportBoard() {
+    const withRanks = computeDisplayRanks();
+    const rows = [
+      ['Overall Rank', 'Player', 'Team', 'Position', 'Position Rank', 'Bye Week', 'Tag', 'Drafted'],
+      ...withRanks.map(p => [
+        p.overallRank,
+        p.name,
+        p.team,
+        p.position,
+        p.positionRank,
+        p.bye,
+        p.tag === 'target' ? 'Target' : p.tag === 'avoid' ? 'Avoid' : '',
+        p.drafted ? 'Yes' : 'No',
+      ]),
+    ];
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsv(`fffo-board-${stamp}.csv`, rows);
+  }
+
   function csvEscape(val) {
     const s = String(val);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -106,25 +105,14 @@
 
     el.downloadTemplateBtn.addEventListener('click', downloadTemplate);
 
-    el.resumeBtn.addEventListener('click', () => {
-      const saved = loadFromStorage();
-      if (saved && saved.length) {
-        players = saved;
-        showBoard();
-      }
-    });
-    el.discardResumeBtn.addEventListener('click', () => {
-      clearStorage();
-      el.resumeBanner.hidden = true;
-    });
-
     el.startOverBtn.addEventListener('click', () => {
-      if (!confirm('Start over with a new upload? This clears your current board.')) return;
-      clearStorage();
+      if (!confirm('Start over with a new upload? This clears your current board — export it first if you want to keep it.')) return;
       players = [];
       el.fileInput.value = '';
       showUpload();
     });
+
+    el.exportBtn.addEventListener('click', exportBoard);
   }
 
   function showUploadError(msg) {
@@ -174,12 +162,37 @@
     playername: 'name',
     position: 'position',
     pos: 'position',
-    positionrank: 'positionRank',
-    posrank: 'positionRank',
+    positionrank: 'positionRankUploaded',
+    posrank: 'positionRankUploaded',
     team: 'team',
     byeweek: 'bye',
     bye: 'bye',
+    tag: 'tagRaw',
+    drafted: 'draftedRaw',
   };
+
+  // Splits a combined position value like "RB1" or "WR10" into { position: 'RB', rank: 1 }.
+  // If there are no trailing digits, rank is null (it'll be auto-calculated from board order).
+  function splitPosition(raw) {
+    const cleaned = String(raw || '').trim().toUpperCase();
+    const match = cleaned.match(/^([A-Z]+)(\d*)$/);
+    if (!match) return { position: cleaned, rank: null };
+    const letters = POSITION_ALIASES[match[1]] || match[1];
+    const rank = match[2] ? Number(match[2]) : null;
+    return { position: letters, rank };
+  }
+
+  function parseTag(raw) {
+    const v = String(raw || '').trim().toLowerCase();
+    if (v === 'target') return 'target';
+    if (v === 'avoid') return 'avoid';
+    return null;
+  }
+
+  function parseDrafted(raw) {
+    const v = String(raw || '').trim().toLowerCase();
+    return ['yes', 'true', '1', 'drafted'].includes(v);
+  }
 
   function processRows(rows) {
     if (!rows || !rows.length) {
@@ -208,25 +221,23 @@
     }
 
     const parsed = [];
-    let skipped = 0;
     rows.forEach((row, i) => {
       const obj = {};
       Object.keys(row).forEach((h) => {
         if (keyMap[h]) obj[keyMap[h]] = row[h];
       });
       const name = String(obj.name || '').trim();
-      const position = String(obj.position || '').trim().toUpperCase();
-      if (!name || !position) { skipped++; return; }
+      const { position } = splitPosition(obj.position);
+      if (!name || !position) return;
       parsed.push({
         id: 'p' + i + '_' + name.replace(/\W+/g, ''),
         name,
-        position: VALID_POS.includes(position) ? position : position,
+        position,
         team: String(obj.team || '').trim().toUpperCase(),
         bye: String(obj.bye || '').trim(),
         overallRankUploaded: Number(obj.overallRank) || (i + 1),
-        positionRankUploaded: Number(obj.positionRank) || null,
-        tag: null,          // null | 'target' | 'avoid'
-        drafted: false,
+        tag: parseTag(obj.tagRaw),
+        drafted: parseDrafted(obj.draftedRaw),
       });
     });
 
@@ -239,8 +250,6 @@
     parsed.sort((a, b) => a.overallRankUploaded - b.overallRankUploaded);
 
     players = parsed;
-    clearStorage();
-    saveToStorage();
     showBoard();
   }
 
@@ -249,8 +258,6 @@
     el.uploadScreen.hidden = false;
     el.boardScreen.hidden = true;
     el.headerStatus.hidden = true;
-    const saved = loadFromStorage();
-    el.resumeBanner.hidden = !(saved && saved.length);
   }
   function showBoard() {
     el.uploadScreen.hidden = true;
@@ -267,7 +274,7 @@
     const targetIdx = idx + direction;
     if (targetIdx < 0 || targetIdx >= players.length) return;
     [players[idx], players[targetIdx]] = [players[targetIdx], players[idx]];
-    commit();
+    render();
   }
 
   function leapfrogPosition(p, direction) {
@@ -288,21 +295,16 @@
       players.splice(idx, 1);
       players.splice(j - 1, 0, p); // j-1 because array shifted after removal
     }
-    commit();
+    render();
   }
 
   function toggleTag(p, tag) {
     p.tag = p.tag === tag ? null : tag;
-    commit();
+    render();
   }
 
   function toggleDrafted(p) {
     p.drafted = !p.drafted;
-    commit();
-  }
-
-  function commit() {
-    saveToStorage();
     render();
   }
 
@@ -336,10 +338,6 @@
   // ---------- Rendering ----------
   function render() {
     const list = getFilteredPlayers();
-    const availableCount = players.filter(p => !p.drafted).length;
-    const draftedCount = players.filter(p => p.drafted).length;
-    el.availableCount.textContent = `${availableCount} AVAILABLE`;
-    el.draftedCount.textContent = `${draftedCount} DRAFTED`;
 
     el.playerList.innerHTML = '';
     el.emptyState.hidden = list.length !== 0;

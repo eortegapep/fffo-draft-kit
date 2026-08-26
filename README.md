@@ -2,8 +2,10 @@
 
 A static, no-backend draft board. Users upload their own rankings (CSV or Excel), then
 work the board live during their draft — tag Target/Avoid, bump players up or down by
-overall or position rank, and mark players Drafted to pull them from the pool. State is
-saved to the browser's `localStorage`, so a refresh mid-draft doesn't lose progress.
+overall or position rank, and mark players Drafted to pull them from the pool. There's no
+database or login — when you're ready to step away, click **Export Board** to download a
+CSV of your current state (order, tags, drafted players and all), then re-upload that same
+file next time to pick up exactly where you left off.
 
 No build step, no dependencies to install — just static HTML/CSS/JS plus two CDN-loaded
 libraries (PapaParse for CSV, SheetJS for Excel).
@@ -49,14 +51,25 @@ That's it — no Actions workflow or build step required since there's nothing t
 - **Overall Rank ▲/▼** swaps the player with their immediate neighbor in the full list.
 - **Position Rank ▲/▼** leapfrogs the player past the next/previous player of the *same
   position*, landing immediately after/before them — everyone in between shifts to fill
-  the gap.
+  the gap. Position Rank itself is always recalculated live from the current order, so it's
+  never something you have to manage directly.
 - **Target / Avoid** are mutually exclusive; clicking the active one again clears it.
 - **Drafted** dims the row and removes it from the "available" view (toggle "Show
   drafted" to bring it back into view, or click "Undo").
 
+## Upload format
+
+Columns: Overall Rank, Player, Team, Position, Position Rank, Bye Week.
+
+- **Position** can be given as just the letters (`RB`, `WR`) or combined with the rank
+  (`RB1`, `WR10`) — either way the app splits/derives it correctly, and a separate
+  Position Rank column is optional. `DST` and `DEF` are automatically normalized to `TD`.
+- Re-uploading a file that was **exported** from the app (which includes extra `Tag` and
+  `Drafted` columns) restores your board exactly as you left it.
+
 ## Extending it later
 
-- Want cross-device sync again? Swap the `localStorage` calls in `app.js` for calls to
-  Supabase (or any backend) — the rest of the app doesn't need to change.
+- Want cross-device sync or an account system again? Swap the CSV export/import round
+  trip for calls to Supabase (or any backend) — the rest of the app doesn't need to change.
 - Want more columns (ADP, Tier, notes)? Add them to `COLUMN_MAP` in `app.js` and to the
   template generator in `downloadTemplate()`.
